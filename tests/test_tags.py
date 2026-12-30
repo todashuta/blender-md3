@@ -8,10 +8,6 @@ def get_scene():
     return bpy.context.scene
 
 
-def get_object():
-    return get_scene().objects['Empty']
-
-
 def walk_over_frames():
     scene = get_scene()
     for f in range(scene.frame_start, scene.frame_end + 1):
@@ -27,10 +23,11 @@ def matrix_to_flat_tuple(m):
 
 
 def take_data():
+    # Blender gives the reimported tag a suffix while the original still exists.
+    tag, = [obj for obj in get_scene().objects if obj.type == 'EMPTY']
     result = []
     for frame in walk_over_frames():
-        obj = get_object()
-        result.append(matrix_to_flat_tuple(obj.matrix_basis))
+        result.append(matrix_to_flat_tuple(tag.matrix_basis))
     return result
 
 
@@ -50,12 +47,13 @@ def test_tag_animations(tmpdir, blend_opener):
     old_scene = bpy.context.scene
 
     fname = tmpdir / 'tags.md3'
-    MD3Exporter(bpy.context)(str(fname))
-    MD3Importer(bpy.context)(str(fname))
+    MD3Exporter(bpy.context)(str(fname), enable_convert=True, adjust_scale_bug=False)
+    MD3Importer(bpy.context)(str(fname), enable_convert=True)
 
     new_scene = bpy.context.scene
     assert old_scene is not new_scene
 
     got = take_data()
 
+    assert len(expected) == len(got) > 0
     assert compare_data(expected, got) < 1e-5
